@@ -1,5 +1,5 @@
 
-use actix_web::{get, post, web::{self, get, Json}, App, HttpResponse, HttpServer, Responder};
+use actix_web::{body::MessageBody, dev::{ServiceRequest, ServiceResponse}, get, middleware::{from_fn, Next}, post, web::{self, get, Json}, App, Error, HttpMessage, HttpRequest, HttpResponse, HttpServer, Responder};
 use serde::{Deserialize, Serialize};
 
 #[actix_web::main]
@@ -11,6 +11,12 @@ async fn main() {
         .service(user)
         .service(filter)
         .service(create)
+        .service(
+            web::scope("/api/v1")
+            .route("/rio", get().to(rio_api)))
+        .service(web::scope("api/v2")
+            .route("/cek", web::get().to(cek_request))
+            .wrap(from_fn(my_middleware)))
         .default_service(web::to(not_found))
     })
     .bind("0.0.0.0:3000")
@@ -25,6 +31,19 @@ async fn rio() -> impl Responder {
     let person: Person = Person { name: "Rio Sudarsono".to_string(), age: 30 };
     let person_json: String = serde_json::to_string(&person).unwrap();
     HttpResponse::Ok().body(person_json)
+}
+
+async fn rio_api(req: HttpRequest) -> impl Responder {
+    // let person: Person = Person { name: "Rio Sudarsono".to_string(), age: 30 };
+    // let person_json: String = serde_json::to_string(&person).unwrap();
+    // HttpResponse::Ok().body(person_json)
+    match req.extensions().get::<Person>() {
+        Some(person) => {
+            let msg = format!("Name Is: {}, Age Is: {}", person.name, person.age);
+            HttpResponse::Ok().body(msg)
+        }
+        None => HttpResponse::Unauthorized().body("Unauthorized")
+    }
 }
 
 #[get("/user/{id}")]
@@ -62,5 +81,22 @@ async fn not_found() -> impl Responder {
     HttpResponse::NotFound().body("Not Found")
 }
 
+async fn cek_request(req: HttpRequest) -> impl Responder {
+    match req.extensions().get::<Person>() {
+        Some(person) => {
+            let msg = format!("Name Is: {}, Age Is: {}", person.name, person.age);
+            HttpResponse::Ok().body(msg)
+        }
+        None => HttpResponse::Unauthorized().body("Unauthorized")
+    }
+}
+
+async fn my_middleware(req: ServiceRequest, next: Next<impl MessageBody>) -> 
+Result<ServiceResponse<impl MessageBody>, Error> {
+    println!("From Middleware");
+    let person = Person{name: String::from("Rio"), age: 30};
+    req.extensions_mut().insert(person);
+    next.call(req).await
+}
 
 
