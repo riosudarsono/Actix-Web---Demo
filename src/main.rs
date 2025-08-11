@@ -1,5 +1,7 @@
 
-use actix_web::{body::MessageBody, dev::{ServiceRequest, ServiceResponse}, get, middleware::{from_fn, Next}, post, web::{self, get, Json}, App, Error, HttpMessage, HttpRequest, HttpResponse, HttpServer, Responder};
+use std::fmt::Display;
+
+use actix_web::{body::MessageBody, dev::{ServiceRequest, ServiceResponse}, get, middleware::{from_fn, Next}, post, web::{self, get, Json}, App, Error, HttpMessage, HttpRequest, HttpResponse, HttpServer, Responder, ResponseError};
 use serde::{Deserialize, Serialize};
 
 #[actix_web::main]
@@ -17,9 +19,10 @@ async fn main() {
         .service(web::scope("api/v2")
             .route("/cek", web::get().to(cek_request))
             .wrap(from_fn(my_middleware)))
+        .service(custome_error)
         .default_service(web::to(not_found))
     })
-    .bind("0.0.0.0:3000")
+    .bind("0.0.0.0:3030")
     .unwrap()
     .run()
     .await
@@ -99,4 +102,22 @@ Result<ServiceResponse<impl MessageBody>, Error> {
     next.call(req).await
 }
 
+#[get("/error")]
+async fn custome_error() -> Result<String, MyError>{
+    Err(MyError { message: "Something went wrong...". to_string() })
+}
 
+#[derive(Debug)]
+struct MyError {
+    message: String
+}
+
+impl  Display for MyError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Error Message : {}", self.message)
+    }
+}
+
+impl ResponseError for MyError{
+    
+}
